@@ -6,13 +6,11 @@ import { cobaltStrikeWriteup } from './cobalt-strike-dns-tunnel';
 
 // Export legacy static writeups for backward compatibility
 
-import { testNewFunctionWriteup } from './test-new-function';
 
 export {
   qakbotWriteup,
   kerberoastingWriteup,
-  cobaltStrikeWriteup,
-  testNewFunctionWriteup
+  cobaltStrikeWriteup
 };
 
 // ----------------------------------------------------------------------
