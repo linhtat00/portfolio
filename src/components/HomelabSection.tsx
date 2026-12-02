@@ -1,12 +1,23 @@
-import React, { useState } from 'react';
-import { ArrowRight, Network, Server, ShieldAlert, Database, Cpu, HardDrive, Layers, CheckCircle } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ArrowRight, Network, Layers, CheckCircle, AlertTriangle } from 'lucide-react';
+import { LabProject, sortByNewest } from '../types';
 
 interface HomelabSectionProps {
+  labs?: LabProject[];
   onExploreHomelabPage?: () => void;
+  onSelectLab?: (slug: string) => void;
 }
 
-export const HomelabSection: React.FC<HomelabSectionProps> = ({ onExploreHomelabPage }) => {
+export const HomelabSection: React.FC<HomelabSectionProps> = ({
+  labs = [],
+  onExploreHomelabPage,
+  onSelectLab
+}) => {
   const [showTopologyModal, setShowTopologyModal] = useState(false);
+
+  const displayedLabs = useMemo(() => {
+    return sortByNewest(labs).slice(0, 4);
+  }, [labs]);
 
   return (
     <section className="homelab-section" id="labs">
@@ -28,28 +39,41 @@ export const HomelabSection: React.FC<HomelabSectionProps> = ({ onExploreHomelab
             Hands-on defensive architecture and adversary emulation ranges. Includes university capstone projects, CEH Practical malware disassembly sandboxes, CompTIA CySA+ vulnerability triage enclaves, and high-availability Proxmox virtualization with SPAN mirroring.
           </p>
 
-          {/* Stack Preview Grid */}
-          <div className="homelab-stack-grid">
-            <div className="homelab-stack-item">
-              <div className="homelab-stack-tag">CAPSTONE / SOC</div>
-              <div className="homelab-stack-name">Proxmox VE 8.2</div>
+          {/* Dynamic Stack / Latest Labs Preview Grid */}
+          {displayedLabs.length > 0 ? (
+            <div className="homelab-stack-grid">
+              {displayedLabs.map((lab, idx) => (
+                <button
+                  key={lab.id || lab.slug}
+                  type="button"
+                  onClick={() => (onSelectLab ? onSelectLab(lab.slug) : onExploreHomelabPage?.())}
+                  className="homelab-stack-item text-left cursor-pointer"
+                >
+                  <div className="homelab-stack-tag truncate">
+                    {lab.code || lab.track}
+                  </div>
+                  <div
+                    className={`homelab-stack-name truncate ${
+                      idx === 0 ? 'text-[#fbbf24]' : ''
+                    }`}
+                    title={lab.title}
+                  >
+                    {lab.title}
+                  </div>
+                </button>
+              ))}
             </div>
-
-            <div className="homelab-stack-item">
-              <div className="homelab-stack-tag">CEH LAB</div>
-              <div className="homelab-stack-name text-[#fbbf24]">Ghidra + YARA</div>
+          ) : (
+            <div className="p-8 text-center rounded-2xl bg-surface-val border border-surface-val space-y-3">
+              <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto" />
+              <h3 className="text-base font-bold text-zinc-200 font-sans">
+                No lab projects indexed yet
+              </h3>
+              <p className="text-xs font-mono text-dim-val">
+                Published technical labs, ranges, and engineering reports will appear here automatically.
+              </p>
             </div>
-
-            <div className="homelab-stack-item">
-              <div className="homelab-stack-tag">CYSA+ ENCLAVE</div>
-              <div className="homelab-stack-name">Nessus + CVSS</div>
-            </div>
-
-            <div className="homelab-stack-item">
-              <div className="homelab-stack-tag">IDS GRID</div>
-              <div className="homelab-stack-name">Suricata + Zeek</div>
-            </div>
-          </div>
+          )}
 
           {/* Action buttons */}
           <div className="homelab-actions-row">
@@ -58,7 +82,7 @@ export const HomelabSection: React.FC<HomelabSectionProps> = ({ onExploreHomelab
                 onClick={onExploreHomelabPage}
                 className="homelab-primary-btn phosphor-glow"
               >
-                <span>Enter Dedicated /labs Archive</span>
+                <span>Enter Dedicated /labs Archive ({labs.length})</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : null}

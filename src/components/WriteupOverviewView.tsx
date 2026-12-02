@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Writeup, CATEGORIES, PLATFORMS, getPrimaryCategory, getAllCategories, formatWriteupDate } from '../types';
-import { Search, Filter, ArrowRight, ArrowLeft, Shield, LayoutGrid, List, FileText, Layers, Calendar } from 'lucide-react';
+import { Writeup, CATEGORIES, PLATFORMS, getPrimaryCategory, getAllCategories, formatWriteupDate, sortByNewest } from '../types';
+import { Search, ArrowRight, ArrowLeft, LayoutGrid, List, FileText, Calendar, AlertTriangle } from 'lucide-react';
 
 interface WriteupOverviewViewProps {
   writeups: Writeup[];
@@ -19,34 +19,40 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
+  const sortedWriteups = useMemo(() => sortByNewest(writeups), [writeups]);
+
   // Dynamically resolve all unique categories from CMS constants and actual writeup data
   const categories = useMemo(() => {
-    const fromData = writeups.flatMap(w => getAllCategories(w)).filter(Boolean);
+    const fromData = sortedWriteups.flatMap(w => getAllCategories(w)).filter(Boolean);
     const set = new Set<string>(['All', ...CATEGORIES, ...fromData]);
     return Array.from(set);
-  }, [writeups]);
+  }, [sortedWriteups]);
 
   // Dynamically resolve all unique platforms from CMS constants and actual writeup data
   const platforms = useMemo(() => {
-    const fromData = writeups.map(w => w.platform).filter(Boolean);
+    const fromData = sortedWriteups.map(w => w.platform).filter(Boolean);
     const set = new Set<string>(['All', ...PLATFORMS, ...fromData]);
     return Array.from(set);
-  }, [writeups]);
+  }, [sortedWriteups]);
 
-  const filtered = writeups.filter((item) => {
-    const matchesSearch =
-      searchQuery === '' ||
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.mitreAttack.some(t => t.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      item.tools.some(tool => tool.toLowerCase().includes(searchQuery.toLowerCase()));
+  const filtered = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return sortedWriteups.filter((item) => {
+      const matchesSearch =
+        q === '' ||
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.summary || '').toLowerCase().includes(q) ||
+        (item.code || '').toLowerCase().includes(q) ||
+        (item.mitreAttack || []).some(t => t.toLowerCase().includes(q)) ||
+        (item.tools || []).some(tool => tool.toLowerCase().includes(q));
 
-    const matchesCategory = selectedCategory === 'All' || getAllCategories(item).includes(selectedCategory);
-    const matchesPlatform = selectedPlatform === 'All' || item.platform === selectedPlatform;
-    const matchesDifficulty = selectedDifficulty === 'All' || item.difficulty === selectedDifficulty;
+      const matchesCategory = selectedCategory === 'All' || getAllCategories(item).includes(selectedCategory);
+      const matchesPlatform = selectedPlatform === 'All' || item.platform === selectedPlatform;
+      const matchesDifficulty = selectedDifficulty === 'All' || item.difficulty === selectedDifficulty;
 
-    return matchesSearch && matchesCategory && matchesPlatform && matchesDifficulty;
-  });
+      return matchesSearch && matchesCategory && matchesPlatform && matchesDifficulty;
+    });
+  }, [sortedWriteups, searchQuery, selectedCategory, selectedPlatform, selectedDifficulty]);
 
   return (
     <div className="w-full min-h-screen bg-[#0d0d0f] text-[#f4f4f5] pt-24 pb-20 px-4 sm:px-6 md:px-8">
@@ -189,7 +195,7 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
           <span>
             SHOWING <strong className="text-zinc-200">{filtered.length}</strong> ENTRIES
           </span>
-          {(searchQuery || selectedCategory !== 'All' || selectedDifficulty !== 'All') && (
+          {(searchQuery || selectedCategory !== 'All' || selectedPlatform !== 'All' || selectedDifficulty !== 'All') && (
             <button
               onClick={() => {
                 setSearchQuery('');
@@ -205,7 +211,7 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
         </div>
 
         {/* Grid Mode */}
-        {viewMode === 'grid' && (
+        {filtered.length > 0 && viewMode === 'grid' && (
           <div className="writeups-grid">
             {filtered.map((item) => {
               const dateInfo = formatWriteupDate(item);
@@ -232,7 +238,7 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
                     </p>
 
                     <div className="dossier-tags-row">
-                      {item.mitreAttack.map((tag) => (
+                      {(item.mitreAttack || []).map((tag) => (
                         <span
                           key={tag}
                           className="dossier-tag-pill text-zinc-300"
@@ -240,7 +246,7 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
                           {tag}
                         </span>
                       ))}
-                      {item.tools.slice(0, 2).map((tool) => (
+                      {(item.tools || []).slice(0, 2).map((tool) => (
                         <span
                           key={tool}
                           className="dossier-tag-pill text-zinc-400"
@@ -268,7 +274,7 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
         )}
 
         {/* Table Mode */}
-        {viewMode === 'table' && (
+        {filtered.length > 0 && viewMode === 'table' && (
           <div className="writeups-table-card">
             <div className="writeups-table-header grid grid-cols-12">
               <div className="col-span-12 sm:col-span-5">Challenge / Incident</div>
@@ -330,17 +336,24 @@ export const WriteupOverviewView: React.FC<WriteupOverviewViewProps> = ({
         )}
 
         {filtered.length === 0 && (
-          <div className="writeups-empty-state">
-            <p className="font-['JetBrains_Mono'] text-sm">No writeups found matching your query.</p>
+          <div className="p-12 text-center rounded-2xl bg-surface-val border border-surface-val space-y-3">
+            <AlertTriangle className="w-8 h-8 text-amber-400 mx-auto" />
+            <h3 className="text-base font-bold text-zinc-200 font-sans">
+              No writeups match your search filter
+            </h3>
+            <p className="text-xs font-mono text-dim-val">
+              Try clearing your search query or selecting "All" filters above.
+            </p>
             <button
               onClick={() => {
                 setSearchQuery('');
                 setSelectedCategory('All');
+                setSelectedPlatform('All');
                 setSelectedDifficulty('All');
               }}
-              className="text-[#fbbf24] font-['JetBrains_Mono'] text-xs hover:underline cursor-pointer"
+              className="px-4 py-2 rounded bg-container-val border border-surface-val text-xs font-mono text-primary-val hover:bg-zinc-800 transition-colors cursor-pointer"
             >
-              Reset filters
+              Reset Filters
             </button>
           </div>
         )}

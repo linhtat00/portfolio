@@ -2,12 +2,16 @@ import React from 'react';
 import { Award, BarChart3, Server, CheckCircle2 } from 'lucide-react';
 
 interface StatsBarProps {
+  writeupsCount?: number;
+  labsCount?: number;
   onOpenWriteups: () => void;
   onOpenLabs: () => void;
   onOpenCerts: () => void;
 }
 
 export const StatsBar: React.FC<StatsBarProps> = ({
+  writeupsCount = 0,
+  labsCount = 0,
   onOpenWriteups,
   onOpenLabs,
   onOpenCerts
@@ -38,7 +42,9 @@ export const StatsBar: React.FC<StatsBarProps> = ({
               <BarChart3 className="w-4 h-4 text-[#fbbf24]" />
             </div>
             <div>
-              <div className="stats-card-value">18+ Dives</div>
+              <div className="stats-card-value">
+                {writeupsCount} {writeupsCount === 1 ? 'Dossier' : 'Dossiers'}
+              </div>
               <div className="stats-card-subtitle stats-subtitle-muted">PCAP + Memory Forensics</div>
             </div>
           </div>
@@ -53,7 +59,9 @@ export const StatsBar: React.FC<StatsBarProps> = ({
               <Server className="w-4 h-4 text-[#fbbf24]" />
             </div>
             <div>
-              <div className="stats-card-value">500+ Hours</div>
+              <div className="stats-card-value">
+                {labsCount} {labsCount === 1 ? 'Lab' : 'Labs'}
+              </div>
               <div className="stats-card-subtitle stats-subtitle-amber">CEH / CySA+ / Proxmox</div>
             </div>
           </div>

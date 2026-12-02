@@ -360,6 +360,8 @@ export default function App() {
 
             {/* Metrics / Stats Bar */}
             <StatsBar
+              writeupsCount={writeups.length}
+              labsCount={INITIAL_LABS.length}
               onOpenWriteups={() => handleTabChange('writeups')}
               onOpenLabs={() => handleSelectLab(null)}
               onOpenCerts={() => handleTabChange('about')}
@@ -381,7 +383,9 @@ export default function App() {
 
             {/* Proxmox Homelab Range Showcase */}
             <HomelabSection
+              labs={INITIAL_LABS}
               onExploreHomelabPage={() => handleTabChange('labs')}
+              onSelectLab={(slug) => handleSelectLab(slug)}
             />
           </div>
         )}

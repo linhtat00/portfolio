@@ -1,22 +1,10 @@
 /// <reference types="vite/client" />
-import { LabProject } from '../../types';
-import { proxmoxEnterpriseSocLab } from './proxmox-enterprise-soc';
-import { cysaVulnerabilityManagementLab } from './cysa-vulnerability-management';
-import { cehMalwareAnalysisReconLab } from './ceh-malware-analysis-recon';
-import { suricataZeekIdsSensorLab } from './suricata-zeek-ids-sensor';
-import { activeDirectoryHardeningLab } from './active-directory-hardening';
+import { sortByNewest, type LabProject } from '../../types';
 
-export {
-  proxmoxEnterpriseSocLab,
-  cysaVulnerabilityManagementLab,
-  cehMalwareAnalysisReconLab,
-  suricataZeekIdsSensorLab,
-  activeDirectoryHardeningLab
+export type {
+  LabProject
 };
 
-// ----------------------------------------------------------------------
-// Dynamic Auto-Discovery of Lab Project Files (Vite import.meta.glob)
-// ----------------------------------------------------------------------
 const labModules = import.meta.glob<{ [key: string]: any; default?: LabProject }>('./*.ts', { eager: true });
 
 function loadAllLabs(): LabProject[] {
@@ -32,7 +20,12 @@ function loadAllLabs(): LabProject[] {
     if (!mod) continue;
 
     // Check default export
-    if (mod.default && typeof mod.default === 'object' && 'title' in mod.default && 'track' in mod.default) {
+    if (
+      mod.default &&
+      typeof mod.default === 'object' &&
+      'title' in mod.default &&
+      ('track' in mod.default || 'steps' in mod.default || 'summary' in mod.default)
+    ) {
       const item = mod.default as LabProject;
       const key = item.slug || item.id || filePath;
       if (!seenSlugs.has(key)) {
@@ -50,7 +43,7 @@ function loadAllLabs(): LabProject[] {
         val &&
         typeof val === 'object' &&
         'title' in val &&
-        'track' in val
+        ('track' in val || 'steps' in val || 'summary' in val)
       ) {
         const item = val as LabProject;
         const key = item.slug || item.id || filePath;
@@ -63,16 +56,10 @@ function loadAllLabs(): LabProject[] {
   }
 
   if (labsList.length === 0) {
-    return [
-      proxmoxEnterpriseSocLab,
-      cysaVulnerabilityManagementLab,
-      cehMalwareAnalysisReconLab,
-      suricataZeekIdsSensorLab,
-      activeDirectoryHardeningLab
-    ];
+    return [];
   }
 
-  return labsList;
+  return sortByNewest(labsList);
 }
 
 export const INITIAL_LABS: LabProject[] = loadAllLabs();

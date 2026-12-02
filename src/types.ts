@@ -24,7 +24,6 @@ export const PLATFORMS = [
   'Internal Range',
   'MTA Labs',
   'Sherlocks',
-  'Tryhackme',
 ] as const;
 
 export type PlatformType = (typeof PLATFORMS)[number];
@@ -137,76 +136,120 @@ const MONTH_NAMES = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ];
 
-export const parseWriteupDate = (writeup: Writeup): Date => {
-  const code = writeup.code || '';
-  const dateStr = writeup.date || '';
+export interface DateBearingItem {
+  date?: string;
+  code?: string;
+}
 
-  // 1. Try matching YYMMDD in code: [platform]-YYMMDD or #PLAT-YYMMDD
+export const parseDateTimestamp = (item: DateBearingItem): number | null => {
+  const code = item.code || '';
+  const dateStr = (item.date || '').trim();
+
+  // 1. Explicit numeric timestamp or ISO date/datetime in `date` (e.g. "2026-12-02T14:30:00Z", "2026-12-02 14:30:00", "2026-12-02")
+  if (dateStr) {
+    if (/^\d{10,13}$/.test(dateStr)) {
+      const num = Number(dateStr);
+      return dateStr.length === 10 ? num * 1000 : num;
+    }
+    if (/^(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])(?:[T\s].*)?$/.test(dateStr)) {
+      const normalized = dateStr.includes(' ') && !dateStr.includes('T')
+        ? dateStr.replace(' ', 'T')
+        : dateStr;
+      const parsed = Date.parse(normalized);
+      if (!Number.isNaN(parsed)) {
+        return parsed;
+      }
+    }
+  }
+
+  // 2. Try matching YYMMDD in code: [platform]-YYMMDD or #PLAT-YYMMDD
   const codeMatch = code.match(/(?:^|[^\d])(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:[^\d]|$)/);
   if (codeMatch) {
     const yy = parseInt(codeMatch[1], 10);
     const mm = parseInt(codeMatch[2], 10) - 1;
     const dd = parseInt(codeMatch[3], 10);
     const fullYear = 2000 + yy;
-    return new Date(fullYear, mm, dd, 12, 0, 0);
+    return new Date(fullYear, mm, dd, 12, 0, 0).getTime();
   }
 
-  // 2. Try matching YYYY-MM-DD in code or date
-  const isoMatch = (code + ' ' + dateStr).match(/(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])/);
-  if (isoMatch) {
-    const yyyy = parseInt(isoMatch[1], 10);
-    const mm = parseInt(isoMatch[2], 10) - 1;
-    const dd = parseInt(isoMatch[3], 10);
-    return new Date(yyyy, mm, dd, 12, 0, 0);
+  // 3. Try matching YYYY-MM-DD in code
+  const isoCodeMatch = code.match(/(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])/);
+  if (isoCodeMatch) {
+    const yyyy = parseInt(isoCodeMatch[1], 10);
+    const mm = parseInt(isoCodeMatch[2], 10) - 1;
+    const dd = parseInt(isoCodeMatch[3], 10);
+    return new Date(yyyy, mm, dd, 12, 0, 0).getTime();
   }
 
-  // 3. Try relative dates in writeup.date:
+  // 4. Try relative dates in date string:
   const now = new Date();
   if (/today/i.test(dateStr)) {
-    return now;
+    return now.getTime();
   }
   if (/yesterday/i.test(dateStr)) {
     const d = new Date(now);
     d.setDate(d.getDate() - 1);
-    return d;
+    return d.getTime();
   }
   const dayAgoMatch = dateStr.match(/(\d+)\s*day/i);
   if (dayAgoMatch) {
     const days = parseInt(dayAgoMatch[1], 10);
     const d = new Date(now);
     d.setDate(d.getDate() - days);
-    return d;
+    return d.getTime();
   }
   const weekAgoMatch = dateStr.match(/(\d+)\s*week/i);
   if (weekAgoMatch) {
     const weeks = parseInt(weekAgoMatch[1], 10);
     const d = new Date(now);
     d.setDate(d.getDate() - weeks * 7);
-    return d;
+    return d.getTime();
   }
 
-  // 4. Try matching "Sep 2024" or "Nov 2024" or "Oct 15, 2024"
+  // 5. Try matching "Sep 2024" or "Nov 2024" or "Oct 15, 2024"
   const monthMatch = dateStr.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})?,?\s*(20\d{2})/i);
   if (monthMatch) {
     const monthIdx = MONTH_NAMES.findIndex(m => m.toLowerCase() === monthMatch[1].slice(0, 3).toLowerCase());
     const day = monthMatch[2] ? parseInt(monthMatch[2], 10) : 15;
     const year = parseInt(monthMatch[3], 10);
-    return new Date(year, monthIdx >= 0 ? monthIdx : 0, day, 12, 0, 0);
+    return new Date(year, monthIdx >= 0 ? monthIdx : 0, day, 12, 0, 0).getTime();
   }
 
-  // 5. Try code like #IR-2024-09
+  // 6. Try code like #IR-2024-09
   const yearMonthMatch = code.match(/(20\d{2})[-_](0[1-9]|1[0-2])/);
   if (yearMonthMatch) {
     const yyyy = parseInt(yearMonthMatch[1], 10);
     const mm = parseInt(yearMonthMatch[2], 10) - 1;
-    return new Date(yyyy, mm, 15, 12, 0, 0);
+    return new Date(yyyy, mm, 15, 12, 0, 0).getTime();
   }
 
-  return now;
+  // 7. Generic Date.parse fallback on date string
+  if (dateStr.trim()) {
+    const genericParsed = Date.parse(dateStr.trim());
+    if (!Number.isNaN(genericParsed)) {
+      return genericParsed;
+    }
+  }
+
+  return null;
 };
 
-export const formatWriteupDate = (writeup: Writeup): FormattedDateInfo => {
-  const date = parseWriteupDate(writeup);
+export const getItemTimestamp = (item: DateBearingItem): number => {
+  return parseDateTimestamp(item) ?? 0;
+};
+
+export const sortByNewest = <T extends DateBearingItem>(items: T[]): T[] => {
+  return [...items].sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
+};
+
+export const parseWriteupDate = (item: DateBearingItem): Date => {
+  const ts = parseDateTimestamp(item);
+  return ts !== null ? new Date(ts) : new Date();
+};
+
+export const formatItemDate = (item: DateBearingItem): FormattedDateInfo => {
+  const ts = parseDateTimestamp(item);
+  const date = ts !== null ? new Date(ts) : new Date();
   const now = new Date();
 
   // Normalize to local midday to avoid DST / timezone issues
@@ -224,7 +267,10 @@ export const formatWriteupDate = (writeup: Writeup): FormattedDateInfo => {
   let display: string;
   let isRecent: boolean;
 
-  if (diffDays <= 0) {
+  if (ts === null && item.date) {
+    display = item.date;
+    isRecent = false;
+  } else if (diffDays <= 0) {
     display = 'Today';
     isRecent = true;
   } else if (diffDays === 1) {
@@ -249,6 +295,8 @@ export const formatWriteupDate = (writeup: Writeup): FormattedDateInfo => {
     rawDate: date
   };
 };
+
+export const formatWriteupDate = formatItemDate;
 
 // ----------------------------------------------------------------------
 // Cyber Defense Labs & Range Architecture (Dynamic Source of Truth)

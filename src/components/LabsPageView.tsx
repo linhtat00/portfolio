@@ -15,7 +15,7 @@ import {
   AlertTriangle,
   FolderGit2
 } from 'lucide-react';
-import { LabProject, LabTrack } from '../types';
+import { LabProject, LabTrack, LAB_TRACKS, sortByNewest, formatItemDate } from '../types';
 import { INITIAL_LABS } from '../data/labs';
 import { VerticalReadingProgress, ProgressSectionItem } from './VerticalReadingProgress';
 import { TerminalCodeBlock } from './TerminalCodeBlock';
@@ -34,7 +34,7 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
   initialSelectedLabSlug = null,
   onSelectLab
 }) => {
-  const labs: LabProject[] = INITIAL_LABS;
+  const labs: LabProject[] = useMemo(() => sortByNewest(INITIAL_LABS), []);
   const [selectedLabSlug, setSelectedLabSlug] = useState<string | null>(initialSelectedLabSlug);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTrack, setSelectedTrack] = useState<string>('ALL');
@@ -47,26 +47,38 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
     }
   }, [initialSelectedLabSlug]);
 
-  // Tracks list
-  const tracks: { id: string; label: string }[] = [
-    { id: 'ALL', label: 'All Labs' },
-    { id: 'Academic / School Project', label: 'School Projects' },
-    { id: 'CompTIA CySA+', label: 'CompTIA CySA+' },
-    { id: 'CEH Practical', label: 'CEH Practical' },
-    { id: 'Defensive Infrastructure', label: 'Infrastructure' }
-  ];
+  // Tracks list: standard tracks + any custom tracks present in pushed lab files
+  const tracks = useMemo(() => {
+    const labelMap: Record<string, string> = {
+      'Academic / School Project': 'School Projects',
+      'CompTIA CySA+': 'CompTIA CySA+',
+      'CEH Practical': 'CEH Practical',
+      'Defensive Infrastructure': 'Infrastructure',
+    };
+    const allTrackIds = Array.from(
+      new Set<string>([
+        ...LAB_TRACKS,
+        ...labs.map(l => l.track).filter(Boolean),
+      ])
+    );
+    return [
+      { id: 'ALL', label: 'All Labs' },
+      ...allTrackIds.map(id => ({ id, label: labelMap[id] || id })),
+    ];
+  }, [labs]);
 
   // Filtered labs
   const filteredLabs = useMemo(() => {
     return labs.filter((lab) => {
       const matchesTrack = selectedTrack === 'ALL' || lab.track === selectedTrack;
       const query = searchQuery.toLowerCase();
-      const matchesSearch = 
-        lab.title.toLowerCase().includes(query) ||
-        lab.code.toLowerCase().includes(query) ||
-        lab.summary.toLowerCase().includes(query) ||
-        lab.tools.some(t => t.toLowerCase().includes(query)) ||
-        lab.category.toLowerCase().includes(query);
+      const matchesSearch =
+        query === '' ||
+        (lab.title || '').toLowerCase().includes(query) ||
+        (lab.code || '').toLowerCase().includes(query) ||
+        (lab.summary || '').toLowerCase().includes(query) ||
+        (lab.tools || []).some(t => t.toLowerCase().includes(query)) ||
+        (lab.category || '').toLowerCase().includes(query);
       return matchesTrack && matchesSearch;
     });
   }, [labs, selectedTrack, searchQuery]);
@@ -184,7 +196,7 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
                   <div className="flex items-center gap-4 text-xs font-mono text-muted-val">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-primary-val" />
-                      <span>{activeLab.date}</span>
+                      <span>{formatItemDate(activeLab).display}</span>
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-primary-val" />
@@ -431,7 +443,7 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
                   </div>
                   <div className="px-3 py-1.5 rounded-lg bg-container-val border border-surface-val text-zinc-300 flex items-center gap-2">
                     <Clock className="w-3.5 h-3.5 text-primary-val" />
-                    <span>150+ Total Lab Hours</span>
+                    <span>{new Set(labs.map(l => l.track).filter(Boolean)).size} Active Tracks</span>
                   </div>
                   <div className="px-3 py-1.5 rounded-lg bg-container-val border border-surface-val text-zinc-300 flex items-center gap-2">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -516,16 +528,16 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
 
                     {/* Quick Specs / Subnets */}
                     <div className="p-2.5 rounded-lg bg-black/40 border border-zinc-800 flex items-center justify-between font-mono text-2xs text-muted-val">
-                      <span>Nodes: <strong className="text-zinc-200">{lab.topology.nodes.length} VM/Sensors</strong></span>
+                      <span>Nodes: <strong className="text-zinc-200">{lab.topology?.nodes?.length || 0} VM/Sensors</strong></span>
                       <span>•</span>
-                      <span>Subnets: <strong className="text-zinc-200">{lab.topology.networkSubnets.length} Segments</strong></span>
+                      <span>Subnets: <strong className="text-zinc-200">{lab.topology?.networkSubnets?.length || 0} Segments</strong></span>
                       <span>•</span>
-                      <span>Phases: <strong className="text-zinc-200">{lab.steps.length} Steps</strong></span>
+                      <span>Phases: <strong className="text-zinc-200">{lab.steps?.length || 0} Steps</strong></span>
                     </div>
 
                     {/* Tools */}
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {lab.tools.slice(0, 5).map((tool, idx) => (
+                      {(lab.tools || []).slice(0, 5).map((tool, idx) => (
                         <span
                           key={idx}
                           className="px-2 py-0.5 rounded bg-container-val border border-surface-val text-muted-val text-2xs font-mono"
@@ -533,9 +545,9 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
                           {tool}
                         </span>
                       ))}
-                      {lab.tools.length > 5 && (
+                      {(lab.tools || []).length > 5 && (
                         <span className="px-1.5 py-0.5 text-2xs font-mono text-dim-val">
-                          +{lab.tools.length - 5} more
+                          +{(lab.tools || []).length - 5} more
                         </span>
                       )}
                     </div>
@@ -544,7 +556,7 @@ export const LabsPageView: React.FC<LabsPageViewProps> = ({
                   {/* Card Action Footer */}
                   <div className="pt-3 border-t border-zinc-800 flex items-center justify-between text-xs font-mono">
                     <span className="text-dim-val">
-                      Last Updated: {lab.date}
+                      Updated: {formatItemDate(lab).display}
                     </span>
                     <span className="text-primary-val flex items-center gap-1 font-semibold group-hover:translate-x-0.5 transition-transform">
                       <span>Inspect Lab Report</span>

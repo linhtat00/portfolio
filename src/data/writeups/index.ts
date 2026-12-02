@@ -1,24 +1,10 @@
 /// <reference types="vite/client" />
-import { Writeup } from '../../types';
-import { qakbotWriteup } from './qakbot-dll-side-loading';
-import { kerberoastingWriteup } from './kerberoasting-ad';
-import { cobaltStrikeWriteup } from './cobalt-strike-dns-tunnel';
+import { sortByNewest, type Writeup } from '../../types';
 
-// Export legacy static writeups for backward compatibility
-
-
-export {
-  qakbotWriteup,
-  kerberoastingWriteup,
-  cobaltStrikeWriteup
+export type {
+  Writeup
 };
 
-// ----------------------------------------------------------------------
-// Dynamic Auto-Discovery of Writeup Files (Vite import.meta.glob)
-// ----------------------------------------------------------------------
-// Automatically scans, imports, and reactive-bundles ALL *.ts files in this directory.
-// Any new file pushed by the CMS or GitHub API, edited, or removed will be
-// automatically reflected in the Portfolio showcase without requiring manual edits to index.ts!
 const writeupModules = import.meta.glob<{ [key: string]: any; default?: Writeup }>('./*.ts', { eager: true });
 
 function loadAllWriteups(): Writeup[] {
@@ -34,7 +20,12 @@ function loadAllWriteups(): Writeup[] {
     if (!mod) continue;
 
     // Check default export
-    if (mod.default && typeof mod.default === 'object' && 'title' in mod.default && 'category' in mod.default) {
+    if (
+      mod.default &&
+      typeof mod.default === 'object' &&
+      'title' in mod.default &&
+      ('category' in mod.default || 'categories' in mod.default || 'content' in mod.default)
+    ) {
       const item = mod.default as Writeup;
       const key = item.slug || item.id || filePath;
       if (!seenSlugs.has(key)) {
@@ -52,7 +43,7 @@ function loadAllWriteups(): Writeup[] {
         val &&
         typeof val === 'object' &&
         'title' in val &&
-        'category' in val
+        ('category' in val || 'categories' in val || 'content' in val)
       ) {
         const item = val as Writeup;
         const key = item.slug || item.id || filePath;
@@ -64,17 +55,11 @@ function loadAllWriteups(): Writeup[] {
     }
   }
 
-  // Fallback to static array if glob somehow found none
   if (writeupsList.length === 0) {
-    return [
-      qakbotWriteup,
-      kerberoastingWriteup,
-      cobaltStrikeWriteup,
-    ];
+    return [];
   }
 
-  return writeupsList;
+  return sortByNewest(writeupsList);
 }
 
-// Automatically populated and live-updated catalog
 export const INITIAL_WRITEUPS: Writeup[] = loadAllWriteups();
